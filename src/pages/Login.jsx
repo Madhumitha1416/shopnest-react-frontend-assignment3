@@ -1,0 +1,61 @@
+import { useState } from 'react';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
+import { getErrorMessage } from '../services/normalize';
+
+export default function Login() {
+  const { login, isAuthenticated } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const from = location.state?.from || '/';
+  const [form, setForm] = useState({ email: '', password: '' });
+  const [errors, setErrors] = useState({});
+  const [apiError, setApiError] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  if (isAuthenticated && !loading) return <Navigate to={from} replace />;
+
+  const onChange = (e) => setForm((f) => ({ ...f, [e.target.name]: e.target.value }));
+
+  const onSubmit = async (e) => {
+    e.preventDefault();
+    const found = {};
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(form.email.trim())) found.email = 'Enter a valid email address.';
+    if (!form.password) found.password = 'Enter your password.';
+    setErrors(found);
+    setApiError('');
+    if (Object.keys(found).length) return;
+
+    setLoading(true);
+    try {
+      await login({ email: form.email.trim(), password: form.password });
+      navigate(from, { replace: true });
+    } catch (err) {
+      setApiError(getErrorMessage(err));
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="container page narrow">
+      <form className="form card" onSubmit={onSubmit} noValidate>
+        <h1>Log in</h1>
+        <label className="field">
+          Email
+          <input name="email" type="email" autoComplete="email" value={form.email} onChange={onChange} aria-invalid={Boolean(errors.email)} />
+          {errors.email && <span className="field-error">{errors.email}</span>}
+        </label>
+        <label className="field">
+          Password
+          <input name="password" type="password" autoComplete="current-password" value={form.password} onChange={onChange} aria-invalid={Boolean(errors.password)} />
+          {errors.password && <span className="field-error">{errors.password}</span>}
+        </label>
+        {apiError && <p className="alert alert-error" role="alert">{apiError}</p>}
+        <button type="submit" className="btn btn-primary btn-block" disabled={loading}>
+          {loading ? 'Logging in…' : 'Log in'}
+        </button>
+        <p className="muted center">New here? <Link to="/register" state={{ from }} className="text-link">Create an account</Link></p>
+      </form>
+    </div>
+  );
+}
